@@ -6,3 +6,6 @@
 .env.*
 !.env.example
 /tmp/
+
+# Local agent instructions (do not commit)
+AGENTS.md
