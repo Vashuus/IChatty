@@ -131,3 +131,5 @@ cargo fmt && cargo clippy && cargo test
 ```
 
 Small, focused pull requests are welcome! Please review [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting, and ensure you do not commit personal paths, secrets, or local `storage.json` files.
+
+> Curious about the story behind this project? Read [Vashuus Notes](vashuus.md).
