@@ -1,165 +1,133 @@
 # IChatty
 
-IChatty is a local chat UI for any OpenAI-compatible local AI model or server. Its Rust backend serves a lightweight web interface and keeps configuration and conversations on the user's machine.
+**IChatty** is a lightweight, native Rust (Axum) local chat interface for any OpenAI-compatible AI model or server. It serves an embedded web UI (no Node.js build step required), keeps all configuration and chat history on your machine, and enhances local models with tool-augmented research and evidence citations.
 
-The app is a native Rust binary (Axum) that serves an embedded web UI, proxies chat requests to a configurable local AI endpoint, and adds tool-augmented research (web/GitHub/Wikipedia/arXiv/docs/local files) with evidence citations.
+---
 
-## Features
+## Key Features
 
-- **Chat UI** served locally (embedded static assets, no Node build step).
-- **Local AI proxy** via OpenAI-compatible `POST /v1/chat/completions` (works with any compatible local model server).
-- **SSE streaming** of model output to the browser.
-- **Tool-augmented research** with evidence sources labeled `[S1]`, `[S2]`, etc.
-  - Built-in tools (slash commands): `/web`, `/gh`, `/wiki`, `/arxiv`, `/docs`, `/url`, `/arbol`, `/multi`, `/cmd` (plan only), `/create`.
-- **Automatic tool-calling loop** (server-side) when the model supports OpenAI-style tool calls; falls back to direct streaming when it doesn't.
-- **Workspace-aware coding tools**: create a per-chat project folder with `/create`; the model can list, read, and write files there. A right-hand file explorer opens automatically, with a read-only preview; shell commands require explicit confirmation.
-- **Slash-command picker** with keyboard navigation, plus independent toggles for reasoning and tool activity.
-- **Live task progress** while the assistant thinks, researches, or changes workspace files; scrolling up pauses follow-to-bottom and offers a jump-to-latest button.
-- **Completion notifications** in the app, with optional browser/desktop notifications, and editable conversation titles in history.
-- **Parallel multi-source research** to gather evidence from configured sources concurrently.
-- **Search mode** configurable (auto/web/github/wikipedia/arxiv/docs/arbol/multi) in the Configuration modal.
-- **Local library search** (`/arbol`) over `.md` and `.txt` files in a configured folder.
-- **Command planning/execution with confirmation** (`/cmd` plans; execution happens only after an explicit UI action).
-- **Conversation history** stored locally (create/list/load/rename/delete), with isolated context: each chat sends only its own messages to the model, and token counters are tracked per chat and reset on switch.
-- **Assistant profiles** (name, system prompt, and photo/emoji; editable in the UI, persisted locally, shown beside assistant messages).
-- **Basic observability**: health check, per-chat token stats (from model usage), a chat context bar showing the active chat's title/message/token counts, and an in-memory API log split by chat.
+### Core Chat & Models
+- **OpenAI-Compatible Proxy:** Connects to any local or self-hosted server exposing `POST /v1/chat/completions` with real-time SSE streaming.
+- **Autonomous & Manual Tool Loop:** Supports server-side OpenAI-style tool calling when available, falling back to direct streaming otherwise.
+- **Custom Assistant Profiles:** Configure multiple assistants with custom names, system prompts, and avatars (auto-resized 128×128 JPEG or emoji).
+- **Isolated Chat History:** Local persistence with per-chat context isolation, editable titles, and real-time token tracking.
 
-## Architecture (high level)
+### Research & Workspace Tools
+- **Cited Web & Doc Research:** Gathers evidence across sources and cites them inline (`[S1]`, `[S2]`, etc.), with support for parallel multi-source queries.
+- **Local Library Search (`/arbol`):** Searches `.md` and `.txt` files inside a configured local folder.
+- **Sandboxed Project Workspaces (`/create`):** Creates a dedicated folder per chat where the model can list, read, and write files (up to 1 MB) alongside a live, read-only file explorer.
+- **Confirmed Command Execution (`/cmd`):** Plans shell commands first and executes them only after explicit UI confirmation.
+
+### Interface & Observability
+- **Rich UX:** Keyboard-navigable `/` command picker, independent toggles for reasoning and tool activity, live progress indicators, and optional desktop notifications.
+- **Built-in Diagnostics:** Health checks, active context/token bar, per-chat in-memory API logs, and embedded Swagger UI.
+
+---
+
+## Architecture
 
 ```text
-+---------------------------+        HTTP/SSE         +----------------------+
-|  Browser UI (static/)     | <---------------------> |  Rust server (Axum)  |
-|  index.html/app.js/css    |  /api/*  +  / (assets)  |  app.rs/api.rs/frontend.rs |
-+-------------+-------------+                         +----+-----------+-----+
-              |                                            |           |
-              | user message / tool click                  |           |
-              v                                            v           v
++---------------------------+        HTTP/SSE         +---------------------------+
+|  Browser UI (static/)     | <---------------------> |  Rust Server (Axum)       |
+|  index.html / app.js / css|  /api/*  +  / (assets)  |  app.rs / api.rs / ...    |
++-------------+-------------+                         +----+-----------------+----+
+              |                                            |                 |
+              | prompt / tool action                       |                 |
+              v                                            v                 v
      +-------------------+                      +----------------+  +------------------+
      | /api/chat (SSE)   |                      |  tools.rs      |  |  storage.rs      |
-     | /api/investigate  |--- calls ----------> |  web/github/   |  |  config + history|
-     | /api/tools/*      |                      |  wiki/arxiv/   |  |  ~/.local/share/ |
-     +---------+---------+                      |  docs/arbol/cmd|  |  ps4-ai/         |
+     | /api/investigate  |--- executes -------->|  web / gh /    |  |  config + history|
+     | /api/tools/*      |                      |  wiki / arxiv /|  |  ~/.local/share/ |
+     +---------+---------+                      |  docs / arbol  |  |  ps4-ai/         |
                |                                +----------------+  +------------------+
                | OpenAI-compatible JSON/SSE
                v
     +---------------------------------------------+
-    |  Local AI server (OpenAI-compatible API)    |
-    |  e.g. http://192.168.1.9:8080/v1            |
+    |  Local AI Server (OpenAI-compatible API)    |
+    |  e.g., http://192.168.1.9:8080/v1           |
     +---------------------------------------------+
 ```
 
-## Quick start
+---
+
+## Getting Started
 
 ### Prerequisites
+- **Rust toolchain** (stable) with `cargo`.
+- **An OpenAI-compatible AI server** reachable over HTTP (`POST /v1/chat/completions` and `GET /v1/models`).
+- **OS:** Primarily targets Linux desktops (auto-launches a Chrome/Chromium app window or falls back to `xdg-open`).
 
-- Rust toolchain (stable) with `cargo`.
-- A reachable OpenAI-compatible local AI server (`POST /v1/chat/completions` and `GET /v1/models`).
-- Linux desktop is the primary target (the app tries to open a Chrome/Chromium app window; falls back to `xdg-open`).
-
-### Run (dev)
-
+### Quick Start (Development)
 ```bash
 cargo run
 ```
+By default, IChatty binds to `127.0.0.1:3847` (or selects a random free port if occupied and prints the URL).
 
-The server binds to `127.0.0.1:3847` by default. If that port is taken, it picks a random free port and prints the URL.
-
-Optional port override:
-
-```bash
-LOCAL_AI_PORT=3847 cargo run
-```
-
-Environment variables:
-
-| Variable | Default | Effect |
-| --- | --- | --- |
-| `LOCAL_AI_PORT` | `3847` | Local HTTP port for the UI and API. Missing/invalid values use `3847`; if the port is occupied, IChatty selects a free port and prints its URL. |
-| `PS4_AI_PORT` | — | Legacy fallback for the port; read only when `LOCAL_AI_PORT` is unset. |
-| `RUST_LOG` | `info,tower_http=warn` | Optional tracing filter, for example `RUST_LOG=debug`. |
-
-`.env.example` lists the supported variables, but IChatty does **not** automatically load `.env` files. Export the variables in the process environment. If both port variables are unset, the default remains `3847`.
-
-### Build (release)
-
+### Release Build
 ```bash
 cargo build --release
 ./target/release/ichatty
 ```
 
-## Configuration
+### Environment Variables
+IChatty does **not** automatically load `.env` files (see `.env.example` for reference); export variables in your shell before running:
 
-You can configure the app from the UI (Configuration modal) or by editing the stored config file.
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `LOCAL_AI_PORT` | `3847` | HTTP port for the UI and API. |
+| `PS4_AI_PORT` | — | Legacy fallback port used only if `LOCAL_AI_PORT` is unset. |
+| `RUST_LOG` | `info,tower_http=warn` | Tracing log filter (e.g., `RUST_LOG=debug`). |
 
-- **Local AI API URL**: OpenAI-compatible base URL, default `http://192.168.1.9:8080/v1`. Point it at any local or self-hosted compatible server.
-- **Library path** (for `/arbol`): default `~/Documents/AI_Library`.
-- **Assistants**: selectable/editable profiles with a custom name, system prompt, and photo (upload a local image, an image URL, or an emoji). Uploaded photos are resized to 128×128 JPEG and stored in the local config. The active assistant's name and avatar appear in the top bar, sidebar, and message headers.
-- **Search mode**: `auto`, `web`, `github`, `wikipedia`, `arxiv`, `docs`, `arbol`, `multi`.
-- **Reasoning mode**: `auto` (model decides), `off` (never), `on` (force thinking).
-- **Multi-source list**: used by `/multi` and multi search (default: web, wikipedia, github, docs).
+---
 
-Configuration and history are persisted to:
+## Usage & Slash Commands
 
-```text
-~/.local/share/ps4-ai/storage.json
-```
+Type a prompt to chat normally, or type `/` in the composer to open the interactive tool picker:
 
-(The `ps4-ai` data directory is retained for compatibility with existing installs; the executable is named `ichatty`. Resolved via `dirs::data_local_dir()`, typically `~/.local/share` on Linux.)
+| Command | Action |
+| :--- | :--- |
+| `/web <query>` | Searches DuckDuckGo and reads top results. |
+| `/gh <query>` | Searches GitHub repositories and extracts READMEs. |
+| `/wiki <query>` | Fetches Wikipedia extracts (Spanish first, then English). |
+| `/arxiv <query>` | Searches arXiv papers and abstracts. |
+| `/docs <query>` | Runs documentation-focused searches (docs.rs, MDN, Python, etc.). |
+| `/url <https://...>` | Fetches and extracts clean text from a specific URL. |
+| `/arbol <query>` | Searches your local `.md` and `.txt` knowledge base. |
+| `/multi <query>` | Queries multiple configured sources in parallel. |
+| `/create` | Initializes a workspace directory for the current chat so the AI can read/write project files. |
+| `/cmd <command>` | Generates a shell command plan (requires manual UI confirmation to run). |
 
-## How to use
+---
 
-- Type a normal message to chat with the configured local AI model.
-- Type `/` in the composer to search and select a tool; use the arrow keys and Enter/Tab, or click a suggestion.
-- Use slash commands to force a tool:
-  - `/web <query>` - DuckDuckGo search + reads top sources.
-  - `/gh <query>` - GitHub repo search + README excerpts.
-  - `/wiki <query>` - Wikipedia (ES then EN) extracts.
-  - `/arxiv <query>` - arXiv paper search + abstracts.
-  - `/docs <query>` - doc-focused web search (docs.rs, MDN, Python docs, etc.).
-  - `/url <https://...>` - fetch and clean a single page.
-  - `/arbol <query>` - search local `.md/.txt` library.
-  - `/multi <query>` - combine multiple sources.
-  - `/cmd <command>` - **plan** a local shell command (does not execute). The UI shows a confirmation step; only then is `/api/tools/cmd/exec` called.
-  - `/create` - create a workspace folder for the current chat. Commands executed via `/api/tools/cmd/exec` then run with that folder as the working directory (e.g. `python3 script.py` runs inside the folder).
-    - After creating it, ask the assistant to inspect, create, or edit project files. File tools are restricted to that chat's workspace and files are limited to 1 MB.
+## Configuration & Storage
 
-The assistant is instructed to answer using tool evidence and cite sources as `[S1]`, `[S2]`, etc.
+All settings can be adjusted via the in-app **Configuration** modal:
+- **Local AI API URL:** Base endpoint for your model server (default: `http://192.168.1.9:8080/v1`).
+- **Library Path:** Directory scanned by `/arbol` (default: `~/Documents/AI_Library`).
+- **Modes:** Configure default **Search Mode** (`auto`, `web`, `github`, `wikipedia`, `arxiv`, `docs`, `arbol`, `multi`), **Reasoning Mode** (`auto`, `on`, `off`), and active sources for `/multi`.
 
-## Data & logs
+### Data & Logs
+- **Persistent Data:** Saved to `~/.local/share/ps4-ai/storage.json` (retains the `ps4-ai` directory name via `dirs::data_local_dir()` for backwards compatibility).
+- **In-Memory Logs:** `/api/logs` stores a rolling buffer (up to 200 entries) per chat ID for debugging. Logs are cleared when a chat is deleted.
 
-- **Persistent**: `~/.local/share/ps4-ai/storage.json` (config + conversations).
-- **In-memory only**: `/api/logs` keeps a ring buffer (max 200 entries) of recent request/response metadata for debugging. Entries are split by `chat_id`; they cannot be cleared (deleting a chat removes its logs).
+---
 
-## Safety notes
+## Security & Safety Notes
 
-- `/cmd` executes commands locally via `bash -lc` with a **30s timeout** and bounded output. Treat it as dangerous:
-  - The server plans commands separately (`/api/tools/cmd/plan`) and executes only on `/api/tools/cmd/exec`.
-  - Execution requires an existing chat workspace and explicit confirmation. The workspace is the working directory, **not** a sandbox: shell commands may still access other local files. Do not run untrusted commands.
-  - Model file tools can only read/write relative paths inside the active chat workspace; they reject traversal and symbolic-link escapes.
-  - Never run untrusted commands. Review every command before confirming.
-- The configured API URL and tool fetchers make network requests. Only point the app at a server you trust.
-- There is no authentication; the server listens on localhost only. Do not expose it to untrusted networks.
+- **Command Execution (`/cmd`):** Runs locally via `bash -lc` inside the active chat's workspace with a **30-second timeout**. The workspace sets the working directory—it is **not a OS sandbox**. Always inspect planned commands before confirming.
+- **File Restrictions:** Model file tools are strictly confined to relative paths within the active chat workspace (rejecting path traversal and symlink escapes) with a **1 MB** per-file limit.
+- **Network Exposure:** IChatty has **no built-in authentication** and binds to `localhost` only. Do not expose it to untrusted networks, and only connect it to AI endpoints you trust.
 
-## Development
+---
 
-See:
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) - module and request-flow details.
-- [`docs/TOOLS.md`](docs/TOOLS.md) - tool contracts and how to add a new tool.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) - setup, conventions, and a manual smoke-test checklist.
-- OpenAPI JSON: `http://127.0.0.1:<port>/api-docs/openapi.json`; Swagger UI: `http://127.0.0.1:<port>/swagger-ui` (same local port as the app).
+## Development & Contributing
 
-Swagger UI assets are embedded in the binary at build time; they are not loaded from a CDN at runtime. The first dependency build may download the upstream Swagger UI archive unless a local build cache is already available.
-
-Useful commands:
+- **Architecture Details:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Adding Tools:** [`docs/TOOLS.md`](docs/TOOLS.md)
+- **API Docs (Local):** `http://127.0.0.1:<port>/swagger-ui` and `/api-docs/openapi.json` (assets are embedded at compile time).
 
 ```bash
-cargo fmt
-cargo clippy
-cargo test
-cargo run
+cargo fmt && cargo clippy && cargo test
 ```
 
-## Contributing
-
-Small, focused PRs are welcome. Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and avoid committing secrets, personal paths, or local `storage.json` data.
-test
+Small, focused pull requests are welcome! Please review [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting, and ensure you do not commit personal paths, secrets, or local `storage.json` files.
